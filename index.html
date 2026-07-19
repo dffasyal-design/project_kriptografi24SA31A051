@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pesan Rahasia — AES + SHA-256</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b0f14;
+    --panel: #121820;
+    --panel-2: #0e141b;
+    --line: #202b36;
+    --text: #dce6ee;
+    --muted: #6b8091;
+    --cyan: #2dd4bf;
+    --amber: #f2c94c;
+    --red: #ff6b6b;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    min-height:100vh;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image: radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 0);
+    background-size: 22px 22px;
+    pointer-events:none;
+  }
+  header{
+    padding: 36px 24px 18px;
+    text-align:center;
+    position:relative;
+  }
+  .eyebrow{
+    letter-spacing:.35em;
+    font-size:11px;
+    color:var(--cyan);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  h1{
+    font-size: clamp(24px, 4vw, 38px);
+    font-weight:800;
+    margin:0;
+    letter-spacing:-0.5px;
+  }
+  h1 .cipher{ color:var(--cyan); }
+  .subtitle{
+    color:var(--muted);
+    font-size:13px;
+    margin-top:10px;
+  }
+  .wrap{
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 10px 24px 60px;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns: 1fr 46px 1fr;
+    gap: 0;
+    align-items:start;
+  }
+  @media (max-width: 860px){
+    .grid{ grid-template-columns: 1fr; }
+    .divider{ display:none; }
+  }
+  .divider{
+    display:flex;
+    justify-content:center;
+    padding-top: 60px;
+  }
+  .divider svg{ height: 340px; width: 20px; }
+  .panel{
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius: 10px;
+    padding: 22px;
+    position:relative;
+    overflow:hidden;
+  }
+  .panel::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:3px;
+  }
+  .panel.encrypt::before{ background: var(--cyan); }
+  .panel.decrypt::before{ background: var(--amber); }
+  .panel-title{
+    display:flex; align-items:center; gap:10px;
+    font-size:13px; letter-spacing:.18em; text-transform:uppercase;
+    margin-bottom: 18px;
+  }
+  .panel.encrypt .panel-title{ color:var(--cyan); }
+  .panel.decrypt .panel-title{ color:var(--amber); }
+  .tag{
+    font-size:10px; color:var(--muted); border:1px solid var(--line);
+    padding:2px 8px; border-radius:20px; text-transform:none; letter-spacing:0;
+  }
+  label{
+    display:block; font-size:11px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.12em; margin: 14px 0 6px;
+  }
+  label:first-of-type{ margin-top:0; }
+  textarea, input{
+    width:100%;
+    background: var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family: var(--mono);
+    font-size:13px;
+    padding: 10px 12px;
+    border-radius:6px;
+    resize: vertical;
+  }
+  textarea:focus, input:focus{
+    outline: none;
+    border-color: var(--cyan);
+  }
+  .panel.decrypt input:focus, .panel.decrypt textarea:focus{
+    border-color: var(--amber);
+  }
+  button{
+    margin-top: 18px;
+    width:100%;
+    padding: 11px 14px;
+    border-radius: 6px;
+    border: none;
+    font-family: var(--mono);
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button:active{ transform: translateY(1px); }
+  .btn-encrypt{ background: var(--cyan); color:#04201c; }
+  .btn-encrypt:hover{ box-shadow: 0 0 0 3px #2dd4bf33; }
+  .btn-decrypt{ background: var(--amber); color:#2a2000; }
+  .btn-decrypt:hover{ box-shadow: 0 0 0 3px #f2c94c33; }
+
+  .password-row{
+    display:flex;
+    gap:8px;
+  }
+  .password-row input{ flex:1; }
+  .btn-generate{
+    width:auto;
+    margin-top:0;
+    padding: 0 14px;
+    background: var(--panel-2);
+    border:1px solid var(--line);
+    color: var(--text);
+    font-size:16px;
+  }
+  .btn-generate:hover{ border-color: var(--cyan); box-shadow:none; }
+
+  .section-heading{
+    max-width: 1080px;
+    margin: 56px auto 18px;
+    padding: 0 24px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .section-heading .line{ flex:1; height:1px; background: var(--line); }
+  .section-heading span{
+    font-size:12px;
+    letter-spacing:.25em;
+    text-transform:uppercase;
+    color: var(--muted);
+    white-space:nowrap;
+  }
+
+  .file-grid{
+    max-width:1080px;
+    margin:0 auto;
+    padding: 0 24px;
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:20px;
+  }
+  @media (max-width: 860px){ .file-grid{ grid-template-columns: 1fr; } }
+
+  .file-input-wrap{
+    border: 1.5px dashed var(--line);
+    border-radius:8px;
+    padding: 18px;
+    text-align:center;
+    cursor:pointer;
+    transition: border-color .15s ease;
+  }
+  .file-input-wrap:hover{ border-color: var(--cyan); }
+  .panel.decrypt .file-input-wrap:hover{ border-color: var(--amber); }
+  .file-input-wrap input[type=file]{ display:none; }
+  .file-input-label{ font-size:12px; color:var(--muted); }
+  .file-name{ font-size:12px; color:var(--cyan); margin-top:6px; word-break:break-all; }
+  .panel.decrypt .file-name{ color:var(--amber); }
+
+  .download-btn{
+    display:none;
+    margin-top:14px;
+    text-align:center;
+    text-decoration:none;
+    padding: 10px 14px;
+    border-radius:6px;
+    font-size:12px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    border:1px solid var(--cyan);
+    color: var(--cyan);
+  }
+  .panel.decrypt .download-btn{ border-color: var(--amber); color: var(--amber); }
+  .download-btn.show{ display:block; }
+
+  .history-wrap{
+    max-width:1080px;
+    margin: 0 auto;
+    padding: 0 24px 20px;
+  }
+  .history-panel{
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:22px;
+  }
+  .history-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+  }
+  .history-title{
+    font-size:13px; letter-spacing:.18em; text-transform:uppercase;
+    color: var(--text);
+  }
+  .history-actions{ display:flex; gap:8px; }
+  .history-actions button{
+    width:auto; margin:0;
+    padding: 6px 12px;
+    font-size:10px;
+    background: var(--panel-2);
+    border:1px solid var(--line);
+    color: var(--muted);
+  }
+  .history-actions button:hover{ color: var(--text); border-color:var(--muted); box-shadow:none; }
+  table.history-table{
+    width:100%;
+    border-collapse: collapse;
+    font-size:12px;
+  }
+  table.history-table th{
+    text-align:left;
+    color:var(--muted);
+    font-weight:500;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    font-size:10px;
+    padding: 6px 8px;
+    border-bottom:1px solid var(--line);
+  }
+  table.history-table td{
+    padding: 8px 8px;
+    border-bottom:1px solid var(--line);
+    color: var(--text);
+    word-break:break-word;
+  }
+  table.history-table tr:last-child td{ border-bottom:none; }
+  .badge{
+    font-size:9px;
+    padding:2px 8px;
+    border-radius:20px;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    white-space:nowrap;
+  }
+  .badge.enc{ background:#2dd4bf1a; color:var(--cyan); border:1px solid #2dd4bf40; }
+  .badge.dec{ background:#f2c94c1a; color:var(--amber); border:1px solid #f2c94c40; }
+  .empty-history{ color: var(--muted); font-size:12px; text-align:center; padding: 16px 0; }
+
+  .result{
+    margin-top:18px;
+    border-top:1px dashed var(--line);
+    padding-top:14px;
+    display:none;
+  }
+  .result.show{ display:block; }
+  .field{
+    margin-bottom:12px;
+  }
+  .field-label{
+    font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; margin-bottom:4px;
+  }
+  .field-value{
+    background: var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:8px 70px 8px 10px;
+    font-size:12px;
+    word-break:break-all;
+    color:var(--text);
+    position:relative;
+    min-height: 34px;
+  }
+  .value-text{ display:block; padding-right:4px; }
+  .copy-btn{
+    position:absolute; top:6px; right:6px;
+    background:transparent; border:1px solid var(--line);
+    color:var(--muted); font-size:9px; padding:3px 6px;
+    text-transform:uppercase; letter-spacing:.08em; width:auto; margin:0;
+  }
+  .copy-btn:hover{ color:var(--text); border-color:var(--muted); box-shadow:none; }
+  .status{
+    margin-top:12px;
+    font-size:12px;
+    padding:8px 10px;
+    border-radius:6px;
+    display:none;
+  }
+  .status.show{ display:block; }
+  .status.ok{ background:#2dd4bf14; color:var(--cyan); border:1px solid #2dd4bf40; }
+  .status.fail{ background:#ff6b6b14; color:var(--red); border:1px solid #ff6b6b40; }
+  .status.error{ background:#ff6b6b14; color:var(--red); border:1px solid #ff6b6b40; }
+
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:11px;
+    padding: 10px 20px 40px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">AES-256 · SHA-256 · Final Project</div>
+  <h1>Pesan <span class="cipher">Rahasia</span></h1>
+  <div class="subtitle">Enkripsi &amp; dekripsi teks dengan verifikasi integritas data</div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+
+    <!-- PANEL ENKRIPSI -->
+    <div class="panel encrypt">
+      <div class="panel-title">🔒 Enkripsi <span class="tag">enkripsi_pesan()</span></div>
+
+      <label for="enc-pesan">Pesan asli</label>
+      <textarea id="enc-pesan" rows="4" placeholder="Tulis pesan yang ingin dirahasiakan..."></textarea>
+
+      <label for="enc-password">Kunci / password</label>
+      <div class="password-row">
+        <input id="enc-password" type="password" placeholder="Masukkan kunci rahasia">
+        <button class="btn-generate" onclick="generateKunci('enc-password')" title="Generate kunci acak">🎲</button>
+      </div>
+
+      <button class="btn-encrypt" onclick="doEnkripsi()">Enkripsi Pesan</button>
+
+      <div id="enc-status" class="status"></div>
+
+      <div id="enc-result" class="result">
+        <div class="field">
+          <div class="field-label">Hasil Enkripsi (ciphertext)</div>
+          <div class="field-value" id="enc-ciphertext"><span class="value-text"></span>
+            <button class="copy-btn" onclick="copyText('enc-ciphertext')">Salin</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label">Hash SHA-256 pesan asli</div>
+          <div class="field-value" id="enc-hash"><span class="value-text"></span>
+            <button class="copy-btn" onclick="copyText('enc-hash')">Salin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIVIDER -->
+    <div class="divider">
+      <svg viewBox="0 0 20 340" xmlns="http://www.w3.org/2000/svg">
+        <line x1="10" y1="0" x2="10" y2="340" stroke="#202b36" stroke-width="1"/>
+        <g font-family="JetBrains Mono" font-size="9" fill="#2dd4bf66">
+          <text x="10" y="20" text-anchor="middle">01</text>
+          <text x="10" y="55" text-anchor="middle">7f</text>
+          <text x="10" y="90" text-anchor="middle">a3</text>
+          <text x="10" y="125" text-anchor="middle">0e</text>
+          <text x="10" y="160" text-anchor="middle">c9</text>
+        </g>
+        <g font-family="JetBrains Mono" font-size="9" fill="#f2c94c66">
+          <text x="10" y="195" text-anchor="middle">4b</text>
+          <text x="10" y="230" text-anchor="middle">1d</text>
+          <text x="10" y="265" text-anchor="middle">88</text>
+          <text x="10" y="300" text-anchor="middle">f2</text>
+          <text x="10" y="335" text-anchor="middle">00</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- PANEL DEKRIPSI -->
+    <div class="panel decrypt">
+      <div class="panel-title">🔓 Dekripsi &amp; Verifikasi <span class="tag">verifikasi_hash()</span></div>
+
+      <label for="dec-ciphertext">Ciphertext</label>
+      <textarea id="dec-ciphertext" rows="4" placeholder="Tempel hasil enkripsi di sini..."></textarea>
+
+      <label for="dec-password">Kunci / password</label>
+      <input id="dec-password" type="password" placeholder="Masukkan kunci rahasia yang sama">
+
+      <label for="dec-hash">Hash asli (opsional, untuk verifikasi)</label>
+      <input id="dec-hash" type="text" placeholder="Tempel hash SHA-256 dari langkah enkripsi">
+
+      <button class="btn-decrypt" onclick="doDekripsi()">Dekripsi &amp; Verifikasi</button>
+
+      <div id="dec-status" class="status"></div>
+
+      <div id="dec-result" class="result">
+        <div class="field">
+          <div class="field-label">Hasil Dekripsi (pesan asli)</div>
+          <div class="field-value" id="dec-pesan"><span class="value-text"></span>
+            <button class="copy-btn" onclick="copyText('dec-pesan')">Salin</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label">Hash hasil dekripsi</div>
+          <div class="field-value" id="dec-hash-result"><span class="value-text"></span>
+            <button class="copy-btn" onclick="copyText('dec-hash-result')">Salin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="section-heading"><span>Enkripsi &amp; Dekripsi File</span><div class="line"></div></div>
+
+<div class="file-grid">
+  <!-- PANEL ENKRIPSI FILE -->
+  <div class="panel encrypt">
+    <div class="panel-title">🔒 Enkripsi File <span class="tag">enkripsi_file()</span></div>
+
+    <label>Pilih file</label>
+    <div class="file-input-wrap" onclick="document.getElementById('enc-file-input').click()">
+      <input type="file" id="enc-file-input" onchange="updateFileName('enc-file-input','enc-file-name')">
+      <div class="file-input-label">Klik untuk memilih file (dokumen, gambar, dll)</div>
+      <div class="file-name" id="enc-file-name"></div>
+    </div>
+
+    <label for="enc-file-password">Kunci / password</label>
+    <div class="password-row">
+      <input id="enc-file-password" type="password" placeholder="Masukkan kunci rahasia">
+      <button class="btn-generate" onclick="generateKunci('enc-file-password')" title="Generate kunci acak">🎲</button>
+    </div>
+
+    <button class="btn-encrypt" onclick="doEnkripsiFile()">Enkripsi File</button>
+    <div id="enc-file-status" class="status"></div>
+    <a id="enc-file-download" class="download-btn" download>⬇ Download File Terenkripsi (.enc)</a>
+  </div>
+
+  <!-- PANEL DEKRIPSI FILE -->
+  <div class="panel decrypt">
+    <div class="panel-title">🔓 Dekripsi File <span class="tag">dekripsi_file()</span></div>
+
+    <label>Pilih file (.enc)</label>
+    <div class="file-input-wrap" onclick="document.getElementById('dec-file-input').click()">
+      <input type="file" id="dec-file-input" accept=".enc" onchange="updateFileName('dec-file-input','dec-file-name')">
+      <div class="file-input-label">Klik untuk memilih file hasil enkripsi (.enc)</div>
+      <div class="file-name" id="dec-file-name"></div>
+    </div>
+
+    <label for="dec-file-password">Kunci / password</label>
+    <input id="dec-file-password" type="password" placeholder="Masukkan kunci rahasia yang sama">
+
+    <button class="btn-decrypt" onclick="doDekripsiFile()">Dekripsi File</button>
+    <div id="dec-file-status" class="status"></div>
+    <a id="dec-file-download" class="download-btn" download>⬇ Download File Asli</a>
+  </div>
+</div>
+
+<div class="section-heading"><span>Riwayat Aktivitas</span><div class="line"></div></div>
+
+<div class="history-wrap">
+  <div class="history-panel">
+    <div class="history-top">
+      <div class="history-title">📜 Log Enkripsi &amp; Dekripsi</div>
+      <div class="history-actions">
+        <button onclick="muatRiwayat()">Refresh</button>
+        <button onclick="hapusRiwayat()">Hapus Semua</button>
+      </div>
+    </div>
+    <div id="history-content">
+      <div class="empty-history">Memuat riwayat...</div>
+    </div>
+  </div>
+</div>
+
+<footer>Final Project — Aplikasi Enkripsi Pesan Teks (AES + SHA-256), dibangun dengan Python &amp; Flask</footer>
+
+<script>
+async function doEnkripsi(){
+  const pesan = document.getElementById('enc-pesan').value.trim();
+  const password = document.getElementById('enc-password').value;
+  const statusEl = document.getElementById('enc-status');
+  const resultEl = document.getElementById('enc-result');
+
+  statusEl.className = 'status';
+  resultEl.classList.remove('show');
+
+  if(!pesan || !password){
+    statusEl.textContent = 'Pesan dan kunci wajib diisi.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  const res = await fetch('/api/enkripsi', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({pesan, password})
+  });
+  const data = await res.json();
+
+  if(!res.ok){
+    statusEl.textContent = data.error || 'Terjadi kesalahan.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  document.getElementById('enc-ciphertext').querySelector('.value-text').textContent = data.ciphertext;
+  document.getElementById('enc-hash').querySelector('.value-text').textContent = data.hash;
+  resultEl.classList.add('show');
+  statusEl.textContent = 'Pesan berhasil dienkripsi.';
+  statusEl.classList.add('show','ok');
+}
+
+async function doDekripsi(){
+  const ciphertext = document.getElementById('dec-ciphertext').value.trim();
+  const password = document.getElementById('dec-password').value;
+  const hash = document.getElementById('dec-hash').value.trim();
+  const statusEl = document.getElementById('dec-status');
+  const resultEl = document.getElementById('dec-result');
+
+  statusEl.className = 'status';
+  resultEl.classList.remove('show');
+
+  if(!ciphertext || !password){
+    statusEl.textContent = 'Ciphertext dan kunci wajib diisi.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  const res = await fetch('/api/dekripsi', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ciphertext, password, hash})
+  });
+  const data = await res.json();
+
+  if(!res.ok){
+    statusEl.textContent = data.error || 'Terjadi kesalahan.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  document.getElementById('dec-pesan').querySelector('.value-text').textContent = data.pesan;
+  document.getElementById('dec-hash-result').querySelector('.value-text').textContent = data.hash_hasil;
+  resultEl.classList.add('show');
+
+  if(data.terverifikasi === true){
+    statusEl.textContent = '✓ Verifikasi berhasil — hash cocok, integritas pesan terjaga.';
+    statusEl.classList.add('show','ok');
+  } else if(data.terverifikasi === false){
+    statusEl.textContent = '✗ Verifikasi gagal — hash tidak cocok, pesan mungkin telah berubah.';
+    statusEl.classList.add('show','fail');
+  } else {
+    statusEl.textContent = 'Dekripsi berhasil (hash asli tidak dimasukkan, verifikasi dilewati).';
+    statusEl.classList.add('show','ok');
+  }
+}
+
+function copyText(id){
+  const el = document.getElementById(id);
+  const text = el.querySelector('.value-text').textContent.trim();
+  navigator.clipboard.writeText(text);
+}
+
+// ---------------- GENERATE KUNCI ACAK ----------------
+async function generateKunci(inputId){
+  const res = await fetch('/api/generate-kunci');
+  const data = await res.json();
+  const input = document.getElementById(inputId);
+  input.type = 'text';
+  input.value = data.kunci;
+  setTimeout(() => { input.type = 'password'; }, 3000);
+}
+
+// ---------------- ENKRIPSI / DEKRIPSI FILE ----------------
+function updateFileName(inputId, labelId){
+  const input = document.getElementById(inputId);
+  const label = document.getElementById(labelId);
+  label.textContent = input.files.length ? input.files[0].name : '';
+}
+
+async function doEnkripsiFile(){
+  const fileInput = document.getElementById('enc-file-input');
+  const password = document.getElementById('enc-file-password').value;
+  const statusEl = document.getElementById('enc-file-status');
+  const downloadBtn = document.getElementById('enc-file-download');
+
+  statusEl.className = 'status';
+  downloadBtn.classList.remove('show');
+
+  if(!fileInput.files.length || !password){
+    statusEl.textContent = 'Pilih file dan isi kunci terlebih dahulu.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  formData.append('password', password);
+
+  statusEl.textContent = 'Mengenkripsi file...';
+  statusEl.classList.add('show','ok');
+
+  const res = await fetch('/api/enkripsi-file', { method:'POST', body: formData });
+
+  if(!res.ok){
+    const data = await res.json();
+    statusEl.textContent = data.error || 'Terjadi kesalahan.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  downloadBtn.href = url;
+  downloadBtn.download = fileInput.files[0].name + '.enc';
+  downloadBtn.classList.add('show');
+
+  statusEl.textContent = 'File berhasil dienkripsi. Silakan download.';
+  statusEl.classList.add('show','ok');
+  muatRiwayat();
+}
+
+async function doDekripsiFile(){
+  const fileInput = document.getElementById('dec-file-input');
+  const password = document.getElementById('dec-file-password').value;
+  const statusEl = document.getElementById('dec-file-status');
+  const downloadBtn = document.getElementById('dec-file-download');
+
+  statusEl.className = 'status';
+  downloadBtn.classList.remove('show');
+
+  if(!fileInput.files.length || !password){
+    statusEl.textContent = 'Pilih file .enc dan isi kunci terlebih dahulu.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  formData.append('password', password);
+
+  statusEl.textContent = 'Mendekripsi file...';
+  statusEl.classList.add('show','ok');
+
+  const res = await fetch('/api/dekripsi-file', { method:'POST', body: formData });
+
+  if(!res.ok){
+    const data = await res.json();
+    statusEl.textContent = data.error || 'Terjadi kesalahan.';
+    statusEl.classList.add('show','error');
+    return;
+  }
+
+  const disposition = res.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename="?([^"]+)"?/);
+  const namaFile = match ? match[1] : 'file_hasil_dekripsi';
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  downloadBtn.href = url;
+  downloadBtn.download = namaFile;
+  downloadBtn.classList.add('show');
+
+  statusEl.textContent = 'File berhasil didekripsi: ' + namaFile;
+  statusEl.classList.add('show','ok');
+  muatRiwayat();
+}
+
+// ---------------- RIWAYAT ----------------
+async function muatRiwayat(){
+  const container = document.getElementById('history-content');
+  const res = await fetch('/api/riwayat');
+  const data = await res.json();
+
+  if(!data.riwayat || data.riwayat.length === 0){
+    container.innerHTML = '<div class="empty-history">Belum ada riwayat aktivitas.</div>';
+    return;
+  }
+
+  let rows = data.riwayat.map(item => {
+    const isEnc = item.jenis.toLowerCase().includes('enkripsi');
+    const badgeClass = isEnc ? 'enc' : 'dec';
+    const hash = item.hash ? item.hash.substring(0, 16) + '...' : '-';
+    return `<tr>
+      <td>${item.waktu}</td>
+      <td><span class="badge ${badgeClass}">${item.jenis}</span></td>
+      <td>${escapeHtml(item.ringkasan)}</td>
+      <td>${hash}</td>
+    </tr>`;
+  }).join('');
+
+  container.innerHTML = `
+    <table class="history-table">
+      <thead>
+        <tr><th>Waktu</th><th>Jenis</th><th>Ringkasan</th><th>Hash</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
+async function hapusRiwayat(){
+  await fetch('/api/riwayat/hapus', { method:'POST' });
+  muatRiwayat();
+}
+
+function escapeHtml(text){
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// Muat riwayat saat halaman pertama kali dibuka
+muatRiwayat();
+</script>
+
+</body>
+</html>
